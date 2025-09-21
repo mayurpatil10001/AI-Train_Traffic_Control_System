@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Railway Traffic Control - Multi-Track System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="./assets/css/styles.css" rel="stylesheet">
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#00ff88">
+    
+    <!-- Service Worker -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js');
+        }
+    </script>
+</head>
+<body class="min-h-screen bg-dark text-white">
+    <!-- Loading Screen -->
+    <div id="loadingScreen" class="fixed inset-0 z-50 flex items-center justify-center bg-dark">
+        <div class="text-center">
+            <div class="animate-spin rounded-full h-16 w-16 border-4 border-primary border-t-transparent mx-auto mb-4"></div>
+            <h2 class="text-xl font-bold">Loading Railway Control System...</h2>
+            <p class="text-gray-400">Initializing AI models and network data...</p>
+        </div>
+    </div>
+
+    <!-- Connection Status -->
+    <div id="connectionStatus" class="fixed top-4 right-4 z-40 px-4 py-2 rounded-lg bg-light border border-gray-600 hidden">
+        <div class="flex items-center">
+            <div id="connectionIndicator" class="w-3 h-3 rounded-full mr-2"></div>
+            <span id="connectionText">Connecting...</span>
+        </div>
+    </div>
+
+    <!-- Main App Container -->
+    <div id="app" class="flex h-screen hidden">
+        <!-- Sidebar -->
+        <nav class="sidebar w-64 flex-shrink-0 p-4 hidden md:block">
+            <div class="flex items-center justify-center mb-8">
+                <i data-feather="train" class="text-primary mr-2"></i>
+                <h1 class="text-xl font-bold">Railway Control</h1>
+            </div>
+            
+            <div class="mb-8">
+                <div class="flex items-center mb-4">
+                    <div class="w-8 h-8 rounded-full bg-primary mr-2 flex items-center justify-center">
+                        <i data-feather="user" class="w-4 h-4 text-dark"></i>
+                    </div>
+                    <div>
+                        <p class="font-medium" id="userName">Admin User</p>
+                        <p class="text-xs text-gray-400">Controller</p>
+                    </div>
+                </div>
+            </div>
+            
+            <ul class="space-y-2" id="navMenu">
+                <li>
+                    <a href="#dashboard" class="nav-item active flex items-center p-2 rounded-lg">
+                        <i data-feather="layout" class="mr-3"></i>
+                        Dashboard
+                    </a>
+                </li>
+                <li>
+                    <a href="#network" class="nav-item flex items-center p-2 rounded-lg">
+                        <i data-feather="map" class="mr-3"></i>
+                        Network View
+                    </a>
+                </li>
+                <li>
+                    <a href="#ai-predictions" class="nav-item flex items-center p-2 rounded-lg">
+                        <i data-feather="activity" class="mr-3"></i>
+                        AI Predictions
+                    </a>
+                </li>
+                <li>
+                    <a href="#signals" class="nav-item flex items-center p-2 rounded-lg">
+                        <i data-feather="traffic-cone" class="mr-3"></i>
+                        Signal Control
+                    </a>
+                </li>
+                <li>
+                    <a href="#alerts" class="nav-item flex items-center p-2 rounded-lg">
+                        <i data-feather="alert-triangle" class="mr-3"></i>
+                        Alerts
+                    </a>
+                </li>
+                <li>
+                    <a href="#analytics" class="nav-item flex items-center p-2 rounded-lg">
+                        <i data-feather="bar-chart-2" class="mr-3"></i>
+                        Analytics
+                    </a>
+                </li>
+                <li>
+                    <a href="#settings" class="nav-item flex items-center p-2 rounded-lg">
+                        <i data-feather="settings" class="mr-3"></i>
+                        Settings
+                    </a>
+                </li>
+            </ul>
+            
+            <div class="absolute bottom-0 left-0 w-full p-4">
+                <button id="logoutBtn" class="btn-danger w-full flex items-center justify-center p-2 rounded-lg">
+                    <i data-feather="log-out" class="mr-2"></i>
+                    Logout
+                </button>
+            </div>
+        </nav>
+        
+        <!-- Mobile Bottom Navigation -->
+        <div class="md:hidden fixed bottom-0 left-0 w-full bg-darker p-2 z-50">
+            <div class="flex justify-around">
+                <a href="#dashboard" class="mobile-nav-item p-2 rounded-full">
+                    <i data-feather="layout"></i>
+                </a>
+                <a href="#network" class="mobile-nav-item p-2 rounded-full">
+                    <i data-feather="map"></i>
+                </a>
+                <a href="#ai-predictions" class="mobile-nav-item p-2 rounded-full">
+                    <i data-feather="activity"></i>
+                </a>
+                <a href="#alerts" class="mobile-nav-item p-2 rounded-full">
+                    <i data-feather="alert-triangle"></i>
+                </a>
+                <a href="#analytics" class="mobile-nav-item p-2 rounded-full">
+                    <i data-feather="bar-chart-2"></i>
+                </a>
+            </div>
+        </div>
+        
+        <!-- Main Content -->
+        <div class="flex-1 overflow-y-auto p-6 pb-20 md:pb-6">
+            <!-- Header -->
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
+                <div>
+                    <h1 class="text-2xl font-bold mb-2">AI Railway Traffic Control</h1>
+                    <p class="text-gray-400">Multi-Track Network Monitoring Dashboard</p>
+                </div>
+                <div class="flex items-center space-x-4 mt-4 md:mt-0">
+                    <div class="relative">
+                        <i data-feather="search" class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                        <input type="text" id="searchInput" placeholder="Search trains, tracks..." 
+                               class="bg-light pl-10 pr-4 py-2 rounded-lg w-full md:w-64">
+                    </div>
+                    <button id="refreshBtn" class="btn-primary px-4 py-2 rounded-lg flex items-center">
+                        <i data-feather="refresh-cw" class="mr-2"></i>
+                        Refresh
+                    </button>
+                    <button id="emergencyBtn" class="btn-danger px-4 py-2 rounded-lg flex items-center">
+                        <i data-feather="alert-octagon" class="mr-2"></i>
+                        Emergency
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Page Content Container -->
+            <div id="pageContent">
+                <!-- Dashboard Content -->
+                <div id="dashboard-content" class="page-content active">
+                    <!-- System Status Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+                        <div class="glass-card p-4 rounded-lg" data-aos="fade-up">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-gray-400">Total Trains</p>
+                                    <h3 class="text-2xl font-bold" id="totalTrains">--</h3>
+                                </div>
+                                <div class="p-2 rounded-full bg-lighter">
+                                    <i data-feather="train" class="text-primary"></i>
+                                </div>
+                            </div>
+                            <div class="mt-2">
+                                <span class="text-sm text-green-500 flex items-center">
+                                    <i data-feather="trending-up" class="w-4 h-4 mr-1"></i>
+                                    <span id="trainsTrend">+2.5% from yesterday</span>
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <div class="glass-card p-4 rounded-lg" data-aos="fade-up" data-aos-delay="100">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-gray-400">Running</p>
+                                    <h3 class="text-2xl font-bold" id="runningTrains">--</h3>
+                                </div>
+                                <div class="p-2 rounded-full bg-lighter">
+                                    <i data-feather="activity" class="text-secondary"></i>
+                                </div>
+                            </div>
+                            <div class="mt-2">
+                                <span class="text-sm flex items-center">
+                                    <i data-feather="clock" class="w-4 h-4 mr-1"></i>
+                                    <span id="runningTrend">Real-time</span>
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <div class="glass-card p-4 rounded-lg" data-aos="fade-up" data-aos-delay="200">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-gray-400">On Time</p>
+                                    <h3 class="text-2xl font-bold" id="onTimePercentage">--</h3>
+                                </div>
+                                <div class="p-2 rounded-full bg-lighter">
+                                    <i data-feather="check-circle" class="text-green-500"></i>
+                                </div>
+                            </div>
+                            <div class="mt-2">
+                                <span class="text-sm text-green-500 flex items-center">
+                                    <i data-feather="trending-up" class="w-4 h-4 mr-1"></i>
+                                    <span id="onTimeTrend">+5% improvement</span>
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <div class="glass-card p-4 rounded-lg" data-aos="fade-up" data-aos-delay="300">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-gray-400">Avg Delay</p>
+                                    <h3 class="text-2xl font-bold" id="avgDelay">--</h3>
+                                    <p class="text-sm">minutes</p>
+                                </div>
+                                <div class="p-2 rounded-full bg-lighter">
+                                    <i data-feather="clock" class="text-warning"></i>
+                                </div>
+                            </div>
+                            <div class="mt-2">
+                                <span class="text-sm text-red-500 flex items-center">
+                                    <i data-feather="trending-up" class="w-4 h-4 mr-1"></i>
+                                    <span id="delayTrend">+0.8 from last hour</span>
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <div class="glass-card p-4 rounded-lg" data-aos="fade-up" data-aos-delay="400">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-gray-400">AI Score</p>
+                                    <h3 class="text-2xl font-bold" id="aiScore">--</h3>
+                                </div>
+                                <div class="p-2 rounded-full bg-lighter">
+                                    <i data-feather="cpu" class="text-primary"></i>
+                                </div>
+                            </div>
+                            <div class="mt-2">
+                                <span class="text-sm text-green-500 flex items-center">
+                                    <i data-feather="zap" class="w-4 h-4 mr-1"></i>
+                                    <span id="aiTrend">Model active</span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Track Utilization -->
+                    <div class="mb-8" data-aos="fade-up">
+                        <div class="flex justify-between items-center mb-4">
+                            <h2 class="text-xl font-bold">Track Utilization</h2>
+                            <div class="flex space-x-2">
+                                <button class="filter-btn active" data-filter="all">All Tracks</button>
+                                <button class="filter-btn" data-filter="main">Main Lines</button>
+                                <button class="filter-btn" data-filter="loop">Loops</button>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4" id="trackUtilization">
+                            <!-- Track utilization cards will be populated by JavaScript -->
+                        </div>
+                    </div>
+                    
+                    <!-- Network Visualization -->
+                    <div class="mb-8" data-aos="fade-up">
+                        <div class="flex justify-between items-center mb-4">
+                            <h2 class="text-xl font-bold">Multi-Track Network</h2>
+                            <div class="flex space-x-2">
+                                <button id="fullscreenBtn" class="bg-light px-3 py-1 rounded-lg text-sm flex items-center">
+                                    <i data-feather="maximize-2" class="w-4 h-4 mr-1"></i>
+                                    Fullscreen
+                                </button>
+                                <button id="pauseUpdatesBtn" class="bg-light px-3 py-1 rounded-lg text-sm flex items-center">
+                                    <i data-feather="pause" class="w-4 h-4 mr-1"></i>
+                                    Pause
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="chart-container p-4">
+                            <div id="network-visualization" style="height: 500px;"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Critical Information Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <!-- Critical Alerts -->
+                        <div data-aos="fade-right">
+                            <div class="flex justify-between items-center mb-4">
+                                <h2 class="text-xl font-bold">Critical Alerts</h2>
+                                <button class="text-primary text-sm flex items-center">
+                                    View All
+                                    <i data-feather="chevron-right" class="w-4 h-4 ml-1"></i>
+                                </button>
+                            </div>
+                            
+                            <div class="space-y-3" id="criticalAlerts">
+                                <!-- Alerts will be populated by JavaScript -->
+                            </div>
+                        </div>
+                        
+                        <!-- Live Train Activity -->
+                        <div data-aos="fade-left">
+                            <div class="flex justify-between items-center mb-4">
+                                <h2 class="text-xl font-bold">Live Train Activity</h2>
+                                <button class="text-primary text-sm flex items-center">
+                                    View All
+                                    <i data-feather="chevron-right" class="w-4 h-4 ml-1"></i>
+                                </button>
+                            </div>
+                            
+                            <div class="space-y-3" id="liveTrainActivity">
+                                <!-- Train activity will be populated by JavaScript -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Other page contents will be added here -->
+                <div id="network-content" class="page-content">
+                    <h2 class="text-2xl font-bold mb-6">Network View</h2>
+                    <!-- Network specific content -->
+                </div>
+                
+                <div id="ai-predictions-content" class="page-content">
+                    <h2 class="text-2xl font-bold mb-6">AI Predictions</h2>
+                    <!-- AI predictions content -->
+                </div>
+                
+                <div id="signals-content" class="page-content">
+                    <h2 class="text-2xl font-bold mb-6">Signal Control</h2>
+                    <!-- Signals content -->
+                </div>
+                
+                <div id="alerts-content" class="page-content">
+                    <h2 class="text-2xl font-bold mb-6">System Alerts</h2>
+                    <!-- Alerts content -->
+                </div>
+                
+                <div id="analytics-content" class="page-content">
+                    <h2 class="text-2xl font-bold mb-6">Analytics Dashboard</h2>
+                    <!-- Analytics content -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast Container -->
+    <div id="toastContainer" class="fixed top-20 right-4 z-50 space-y-2">
+        <!-- Toast notifications will be added here -->
+    </div>
+
+    <!-- Emergency Modal -->
+    <div id="emergencyModal" class="fixed inset-0 z-50 hidden">
+        <div class="fixed inset-0 bg-black bg-opacity-75"></div>
+        <div class="fixed inset-0 flex items-center justify-center p-4">
+            <div class="bg-dark border border-red-500 rounded-lg p-6 max-w-md w-full">
+                <div class="flex items-center mb-4">
+                    <i data-feather="alert-octagon" class="text-red-500 mr-2"></i>
+                    <h3 class="text-lg font-bold">Emergency Protocol</h3>
+                </div>
+                <p class="mb-6">Activate emergency procedures for the railway network?</p>
+                <div class="flex space-x-4">
+                    <button id="confirmEmergency" class="btn-danger flex-1 py-2 rounded">Activate</button>
+                    <button id="cancelEmergency" class="btn-secondary flex-1 py-2 rounded">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="./assets/js/api.js"></script>
+    <script src="./assets/js/websocket.js"></script>
+    <script src="./assets/js/charts.js"></script>
+    <script src="./assets/js/app.js"></script>
+</body>
+</html>
